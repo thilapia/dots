@@ -19,6 +19,9 @@ dots-srv-iam = { path = "crates/dots-srv-iam" }
 # async
 tokio = { version = "=1.55.1", features = ["full"] }
 
+# error handling
+thiserror = { version = "2.0.28" }
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"

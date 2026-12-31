@@ -11,6 +11,8 @@ categories.workspace = true
 publish.workspace = true
 
 [dependencies]
+# error handling
+thiserror = { workspace = true }
 
 [lints]
 workspace = true
