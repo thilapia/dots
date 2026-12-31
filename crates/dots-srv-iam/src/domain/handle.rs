@@ -1,9 +1,19 @@
 use std::fmt::Display;
 
-#[derive(Debug)]
+/// A handle is a container for either a user's name or namespace's name that was properly validated
+/// and constructed by the crate-private [Handle::new] function.
+///
+/// By definition, a handle can't be empty, can't contain whitespaces, must be alphanumeric ascii,
+/// and must be between 5 and 18 (inclusive) characters in length.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Handle(String);
 
 impl Handle {
+    /// Constructs a new [Handle].
+    ///
+    /// Do rule validations required to build a proper handle.
+    ///
+    /// Returns `Ok` if the handle is actually valid, else returns `Err` with the cause.
     pub(crate) fn new(handle: impl Into<String>) -> Result<Self, HandleError> {
         let handle = handle.into();
 
@@ -76,6 +86,14 @@ mod tests {
             handle.as_ref(),
             "the handle must be normalized to lowercase"
         );
+    }
+
+    #[test]
+    fn handles_are_case_insensitive() {
+        let first = Handle::new("ThiLapiA").unwrap();
+        let second = Handle::new("THILAPIA").unwrap();
+
+        assert_eq!(first, second);
     }
 
     #[test]
