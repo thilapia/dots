@@ -1,0 +1,13 @@
+# IDE
+/.vscode/
+/.idea/
+/.zed/
+/*.iml
+
+# Artifacts
+/target/
+/node_modules/
+
+# Development
+/data/
+/.env
