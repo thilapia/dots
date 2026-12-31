@@ -10,6 +10,10 @@ use secrecy::{ExposeSecret, SecretString};
 pub struct Password(SecretString);
 
 impl Password {
+    pub(super) fn as_bytes(&self) -> &[u8] {
+        self.0.expose_secret().as_bytes()
+    }
+
     const MINIMUM_LENGTH: usize = 16;
     const MAXIMUM_LENGTH: usize = 512;
 

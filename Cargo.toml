@@ -28,6 +28,7 @@ ulid = { version = "3.0.0", features = ["serde", "postgres"] }
 # security
 zeroize = { version = "1.9.2", features = ["derive", "serde"] }
 secrecy = { version = "0.10.3", features = ["serde"] }
+argon2 = { version = "0.6.0", features = ["zeroize", "password-hash"] }
 
 # error handling
 thiserror = { version = "2.0.28" }

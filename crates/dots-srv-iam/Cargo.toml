@@ -20,6 +20,7 @@ ulid = { workspace = true }
 # security
 zeroize = { workspace = true }
 secrecy = { workspace = true }
+argon2 = { workspace = true }
 
 # error handling
 thiserror = { workspace = true }
