@@ -1,3 +1,7 @@
 mod account_role;
-pub mod handle;
-pub mod password;
+mod handle;
+mod password;
+
+pub use account_role::AccountRole;
+pub use handle::{Handle, HandleError};
+pub use password::{Password, PasswordError};
