@@ -19,6 +19,16 @@ dots-srv-iam = { path = "crates/dots-srv-iam" }
 # async
 tokio = { version = "=1.55.1", features = ["full"] }
 
+# serialization
+serde = { version = "1.0.230", features = ["derive"] }
+
+# types
+ulid = { version = "3.0.0", features = ["serde", "postgres"] }
+
+# security
+zeroize = { version = "1.9.2", features = ["derive", "serde"] }
+secrecy = { version = "0.10.3", features = ["serde"] }
+
 # error handling
 thiserror = { version = "2.0.28" }
 
