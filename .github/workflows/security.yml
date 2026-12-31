@@ -1,0 +1,127 @@
+name: Security
+on:
+  workflow_call:
+  schedule:
+    - cron: '23 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: Dependency policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - name: Install dependency tools
+        uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+        with:
+          fallback: none
+          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
+      - name: Check advisories, licenses, bans and sources
+        run: cargo deny --locked --all-features check
+      - name: Check for unused dependencies
+        run: cargo machete
+
+  review:
+    name: Dependency changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          # cargo-deny owns the license allowlist.
+          license-check: false
+
+  miri:
+    name: Miri
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          channel: nightly-2026-12-16
+          components: miri,rust-src
+      - run: cargo miri setup
+      - run: cargo miri test --locked --workspace --all-features
+
+  unsafe:
+    name: Unsafe code inventory
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - name: Restore cargo-geiger
+        id: geiger
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-geiger
+          key: geiger-0.14.0-ubuntu-24.04-x64
+      - name: Compile cargo-geiger
+        if: steps.geiger.outputs.cache-hit != 'true'
+        env:
+          CARGO_PROFILE_DEV_DEBUG: 0
+        run: cargo install cargo-geiger --version '=0.14.0' --locked --debug
+      - name: Cache cargo-geiger
+        if: >-
+          steps.geiger.outputs.cache-hit != 'true' &&
+          github.event_name == 'push' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-geiger
+          key: ${{ steps.geiger.outputs.cache-primary-key }}
+      - name: Report unsafe Rust by crate
+        shell: bash
+        run: |
+          # Geiger requires a package manifest, not the virtual workspace root.
+          cargo metadata --locked --no-deps --format-version 1 |
+            jq -r '.packages[].manifest_path' |
+            while IFS= read -r manifest; do
+              if ! cargo geiger --locked --all-features --manifest-path "$manifest"; then
+                echo "::warning::Incomplete unsafe code inventory. See Geiger output for details."
+              fi
+            done
+
+  scorecard:
+    name: OpenSSF Scorecard
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/install-tools.sh scorecard
+      - name: Report repository practices
+        env:
+          GITHUB_AUTH_TOKEN: ${{ github.token }}
+        run: scorecard --repo="github.com/$GITHUB_REPOSITORY" --format=json > scorecard.json
+      - name: Retain Scorecard report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 7
+          if-no-files-found: error
+          name: scorecard
+          path: scorecard.json

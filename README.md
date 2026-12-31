@@ -81,7 +81,7 @@ This is a software development project, not a political activism platform, a day
 fragile egos.
 
 The project's philosophical foundations and expectations regarding conduct are outlined in
-the [Code of Ethics](./CODE_OF_ETHICS.md).
+the [Code of Ethics](./CODE_OF_CONDUCT.md).
 
 ## Minimum Supported Rust Version (MSRV)
 

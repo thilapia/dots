@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  push:
+    branches: [master, main, 'release/**']
+    tags: ['v*']
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Replace stale PR runs, but keep each protected branch push and tag independent.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    uses: ./.github/workflows/quality.yml
+
+  rust:
+    uses: ./.github/workflows/rust.yml
+
+  security:
+    uses: ./.github/workflows/security.yml
+
+  reports:
+    uses: ./.github/workflows/reports.yml
+
+  success:
+    name: CI Success
+    needs: [quality, rust, security, reports]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require every suite to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"

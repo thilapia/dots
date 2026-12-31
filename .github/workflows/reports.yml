@@ -1,0 +1,93 @@
+name: Reports
+on: workflow_call
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    name: Test coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: llvm-tools-preview
+      - name: Install coverage tools
+        uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+        with:
+          fallback: none
+          tool: cargo-llvm-cov@0.9.4
+      - run: cargo llvm-cov --locked --workspace --all-features --no-report
+      - run: cargo llvm-cov report --summary-only
+      - run: cargo llvm-cov report --lcov --output-path target/lcov.info
+      - run: cargo llvm-cov report --html
+      - name: Retain HTML and LCOV reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 7
+          if-no-files-found: error
+          name: coverage
+          path: |
+            target/lcov.info
+            target/llvm-cov/html/
+
+  mutations:
+    name: Mutation testing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+        with:
+          fallback: none
+          tool: cargo-mutants@27.1.0
+      - name: Report surviving mutants without enforcing a threshold
+        shell: bash
+        run: |
+          cargo mutants --workspace --all-features --output target -- --locked || {
+            status=$?
+            if [[ $status != 2 ]]; then exit "$status"; fi
+            echo "::warning::Some mutations survived the test suite."
+          }
+      - name: Retain mutation results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 7
+          if-no-files-found: error
+          name: mutations
+          path: target/mutants.out/
+
+  sbom:
+    name: Software bill of materials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - name: Install CycloneDX
+        uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+        with:
+          fallback: none
+          tool: cargo-cyclonedx@0.5.10
+      - run: cargo metadata --locked --all-features --format-version 1 > /dev/null
+      - run: cargo cyclonedx --format json --all-features --target all
+      - run: git diff --exit-code -- Cargo.lock
+      - name: Retain CycloneDX documents
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 7
+          if-no-files-found: error
+          name: sbom
+          path: crates/**/*.cdx.json

@@ -1,0 +1,42 @@
+name: Set up Rust
+description: Install the workspace toolchain or an explicit compatibility channel and cache dependencies.
+inputs:
+  channel:
+    description: Override rust-toolchain.toml for compatibility checks
+    default: ""
+  components:
+    description: Additional rustup components, comma separated
+    default: ""
+  cache:
+    description: Restore and save compiled dependencies
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Install toolchain
+      shell: bash
+      env:
+        CHANNEL: ${{ inputs.channel }}
+        COMPONENTS: ${{ inputs.components }}
+      run: |
+        if [[ -n "$CHANNEL" ]]; then
+          rustup toolchain install "$CHANNEL" --profile minimal --no-self-update
+          rustup override set "$CHANNEL"
+        else
+          rustup toolchain install --no-self-update
+        fi
+        rustc --version --verbose
+        if [[ -n "$COMPONENTS" ]]; then
+          IFS=, read -ra components <<< "$COMPONENTS"
+          rustup component add "${components[@]}"
+        fi
+        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+
+    - name: Cache Cargo dependencies
+      if: inputs.cache == 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        key: ${{ inputs.channel || 'workspace' }}
+        cache-bin: false
+        save-if: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}

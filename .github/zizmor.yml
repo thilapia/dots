@@ -1,0 +1,4 @@
+rules:
+  # Keep relative uses paths until actionlint accepts the new $/ syntax.
+  self-repository:
+    disable: true

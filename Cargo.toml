@@ -16,10 +16,20 @@ publish = false
 # async
 tokio = { version = "=1.55.1", features = ["full"] }
 
+[workspace.lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unused_unsafe = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+multiple_unsafe_ops_per_block = "deny"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
 
 [profile.dev.package."*"]
 opt-level = 2
-
