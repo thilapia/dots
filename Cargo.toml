@@ -13,6 +13,9 @@ categories = ["development-tools"]
 publish = false
 
 [workspace.dependencies]
+# internal
+dots-srv-iam = { path = "crates/dots-srv-iam" }
+
 # async
 tokio = { version = "=1.55.1", features = ["full"] }
 
