@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.101.0"
+readme = "./README.md"
+repository = "https://github.com/thilapia/dots"
+license = "Unlicense"
+keywords = ["vcs", "git", "ssh"]
+categories = ["development-tools"]
+publish = false
+
+[workspace.dependencies]
+# async
+tokio = { version = "=1.55.1", features = ["full"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
